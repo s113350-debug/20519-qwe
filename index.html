@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro Dance Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #1a0c2e;
+            --lane-color: #2c1d4f;
+            --purple: #9c27b0;
+            --blue: #03a9f4;
+            --pink: #ff4081;
+            --cyan: #00e5ff;
+            --yellow: #ffeb3b;
+            --green: #4caf50;
+            --matrix-green: #39ff14;
+            --text-color: #ffffff;
+        }
+
+        body { background-color: var(--bg-color); color: var(--text-color); font-family: 'Press Start 2P', cursive; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        .game-container { border: 4px solid var(--purple); background-color: var(--lane-color); width: 400px; height: 600px; position: relative; box-shadow: 0 0 20px var(--blue); overflow: hidden; }
+        .arrow-lanes { display: flex; height: 100%; }
+        .lane { width: 25%; height: 100%; border-left: 2px dashed var(--purple); position: relative; }
+        .lane:first-child { border-left: none; }
+        .target-zone { position: absolute; bottom: 20px; width: 100%; height: 100px; display: flex; justify-content: space-around; align-items: center; }
+        .target { width: 80px; height: 80px; opacity: 0.3; filter: drop-shadow(0 0 5px var(--cyan)); }
+        .target.active { opacity: 1; transform: scale(1.1); filter: drop-shadow(0 0 15px var(--pink)); }
+        .arrow { width: 80px; height: 80px; position: absolute; left: 10px; animation-name: fall; animation-timing-function: linear; will-change: transform; }
+        @keyframes fall { from { transform: translateY(-100px); } to { transform: translateY(700px); } }
+        .hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; font-size: 18px; text-shadow: 2px 2px 4px var(--bg-color); z-index: 5; }
+        #hit-feedback { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 36px; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 0.5s ease-out; }
+        #hit-feedback.show { opacity: 1; animation: feedback-anim 0.5s ease-out; }
+        @keyframes feedback-anim { 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } 50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+        .perfect { color: var(--yellow); text-shadow: 0 0 10px var(--yellow); }
+        .great { color: var(--green); text-shadow: 0 0 10px var(--green); }
+        .ok { color: var(--cyan); }
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(26, 12, 46, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; z-index: 10; padding: 20px; box-sizing: border-box; }
+        .overlay h1 { font-size: 32px; color: var(--pink); text-shadow: 3px 3px 0px var(--blue); }
+        .overlay p { font-size: 14px; margin-top: 15px; line-height: 1.5; }
+        .overlay button { font-family: 'Press Start 2P', cursive; font-size: 18px; margin-top: 25px; padding: 12px 24px; border: 3px solid var(--cyan); background-color: transparent; color: var(--cyan); cursor: pointer; transition: all 0.2s ease; }
+        .overlay button:hover, .overlay button:focus { background-color: var(--cyan); color: var(--bg-color); box-shadow: 0 0 20px var(--cyan); outline: none; }
+        .final-stats { margin-top: 20px; font-size: 14px; text-align: left; z-index: 11; }
+        .final-stats div { margin-bottom: 8px; }
+        .final-score { font-size: 22px; color: var(--cyan); margin-top: 15px; z-index: 11; }
+        
+        #deco-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; z-index: 10; }
+        .deco-pixel { position: absolute; }
+        
+        .pattern-grid .deco-pixel { width: 10px; height: 10px; background-color: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: blink 2s infinite alternate; }
+        .pattern-starfield .deco-pixel { width: 4px; height: 4px; border-radius: 50%; background-color: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: blink 2s infinite alternate; }
+        .pattern-scanlines .deco-pixel { width: 100%; height: 2px; background: var(--purple); opacity: 0.4; animation: scan 5s linear infinite; }
+        .pattern-circles .deco-pixel { border: 2px solid var(--pink); border-radius: 50%; animation: expand 3s infinite ease-out; }
+        .pattern-matrix .deco-pixel { width: 5px; height: 15px; background: var(--matrix-green); color: white; font-size: 10px; text-align: center; animation: matrix-fall 4s infinite linear; }
+
+        @keyframes blink { from { opacity: 0.2; } to { opacity: 0.8; } }
+        @keyframes scan { from { transform: translateY(-20px); } to { transform: translateY(600px); } }
+        @keyframes expand { from { transform: scale(0); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+        @keyframes matrix-fall { from { transform: translateY(-20px); } to { transform: translateY(620px); } }
+
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div id="start-screen" class="overlay"><div id="start-deco"></div><h1>Retro Dance</h1><p>使用方向鍵跟上節奏<br>或按 [Enter] 鍵開始</p><button id="start-button">開始遊戲</button></div>
+        <div id="game-over-screen" class="overlay" style="display: none;"><div id="deco-container"></div><h1 id="game-over-title"></h1><p id="game-over-message"></p><div class="final-score">總分: <span id="final-score"></span></div><div class="final-stats"><div><span class="perfect">PERFECT:</span> <span id="perfect-hits">0</span></div><div><span class="great">GREAT:</span> <span id="great-hits">0</span></div><div><span class="ok">OK:</span> <span id="ok-hits">0</span></div></div><button id="restart-button">再玩一次 [Enter]</button></div>
+        <div class="hud"><div>分數: <span id="score">0</span></div><div>失誤: <span id="misses">0</span></div></div>
+        <div id="hit-feedback"></div>
+        <div class="arrow-lanes"><div class="lane" id="lane-0"></div><div class="lane" id="lane-1"></div><div class="lane" id="lane-2"></div><div class="lane" id="lane-3"></div></div>
+        <div class="target-zone"><img src="https://api.iconify.design/ph:arrow-left-bold.svg?color=%2300e5ff" class="target" id="target-0"><img src="https://api.iconify.design/ph:arrow-down-bold.svg?color=%2300e5ff" class="target" id="target-1"><img src="https://api.iconify.design/ph:arrow-up-bold.svg?color=%2300e5ff" class="target" id="target-2"><img src="https://api.iconify.design/ph:arrow-right-bold.svg?color=%2300e5ff" class="target" id="target-3"></div>
+    </div>
+
+    <script>
+        const scoreDisplay = document.getElementById('score'), missesDisplay = document.getElementById('misses'), hitFeedback = document.getElementById('hit-feedback');
+        const lanes = [ document.getElementById('lane-0'), document.getElementById('lane-1'), document.getElementById('lane-2'), document.getElementById('lane-3') ];
+        const targets = [ document.getElementById('target-0'), document.getElementById('target-1'), document.getElementById('target-2'), document.getElementById('target-3') ];
+        const startScreen = document.getElementById('start-screen'), gameOverScreen = document.getElementById('game-over-screen');
+        const startButton = document.getElementById('start-button'), restartButton = document.getElementById('restart-button');
+        const decoContainer = document.getElementById('deco-container');
+        const arrowSvgs = ['https://api.iconify.design/ph:arrow-left-bold.svg?color=%23ff4081','https://api.iconify.design/ph:arrow-down-bold.svg?color=%23ff4081','https://api.iconify.design/ph:arrow-up-bold.svg?color=%23ff4081','https://api.iconify.design/ph:arrow-right-bold.svg?color=%23ff4081'];
+        const keyMap = {'ArrowLeft': 0, 'ArrowDown': 1, 'ArrowUp': 2, 'ArrowRight': 3};
+
+        let score = 0, misses = 0, perfectHits = 0, greatHits = 0, okHits = 0;
+        let gameTimeout, gameIsRunning = false, feedbackTimeout, arrowSpeed, arrowInterval;
+
+        const patterns = ['pattern-grid', 'pattern-starfield', 'pattern-scanlines', 'pattern-circles', 'pattern-matrix'];
+
+        function generateDecoPattern(patternClass, container) {
+            container.innerHTML = '';
+            container.className = patternClass;
+            let fragment = document.createDocumentFragment();
+            if (patternClass === 'pattern-grid') {
+                for (let i = 0; i < 30; i++) { const p = document.createElement('div'); p.className = 'deco-pixel'; p.style.left = `${Math.random()*95}%`; p.style.top = `${Math.random()*95}%`; p.style.animationDelay = `${Math.random()*2}s`; fragment.appendChild(p); }
+            } else if (patternClass === 'pattern-starfield') {
+                 for (let i = 0; i < 80; i++) { const p = document.createElement('div'); p.className = 'deco-pixel'; p.style.left = `${Math.random()*100}%`; p.style.top = `${Math.random()*100}%`; p.style.animationDuration = `${Math.random()*2+1}s`; fragment.appendChild(p); }
+            } else if (patternClass === 'pattern-scanlines') {
+                for (let i = 0; i < 10; i++) { const p = document.createElement('div'); p.className = 'deco-pixel'; p.style.top = `${i*10}%`; p.style.animationDelay = `${i*0.5}s`; fragment.appendChild(p); }
+            } else if (patternClass === 'pattern-circles') {
+                for (let i = 0; i < 15; i++) { const p = document.createElement('div'); p.className = 'deco-pixel'; p.style.left = `${Math.random()*90}%`; p.style.top = `${Math.random()*90}%`; p.style.width = p.style.height = `${Math.random()*30+10}px`; p.style.animationDelay = `${Math.random()*3}s`; p.style.animationDuration = `${Math.random()*2+2}s`; fragment.appendChild(p); }
+            } else if (patternClass === 'pattern-matrix') {
+                for (let i = 0; i < 50; i++) { const p = document.createElement('div'); p.className = 'deco-pixel'; p.textContent = String.fromCharCode(0x30A0 + Math.random() * 96); p.style.left = `${Math.random()*100}%`; p.style.top = `${Math.random()*100-100}%`; p.style.animationDelay = `${Math.random()*5}s`; p.style.animationDuration = `${Math.random()*3+3}s`; fragment.appendChild(p); }
+            }
+            container.appendChild(fragment);
+        }
+
+        function showHitFeedback(text, className) { clearTimeout(feedbackTimeout); hitFeedback.textContent = text; hitFeedback.className = 'show ' + className; feedbackTimeout = setTimeout(() => { hitFeedback.className = ''; }, 500); }
+
+        function startGame() {
+            score = 0; misses = 0; perfectHits = 0; greatHits = 0; okHits = 0;
+            arrowSpeed = 4.0; arrowInterval = 1300;
+            scoreDisplay.textContent = score; missesDisplay.textContent = misses;
+            gameIsRunning = true;
+            startScreen.style.display = 'none'; gameOverScreen.style.display = 'none';
+            decoContainer.innerHTML = '';
+            document.addEventListener('keydown', handleGameKeyPress);
+            document.removeEventListener('keydown', handleMenuKeyPress);
+            gameLoop();
+        }
+
+        function endGame() {
+            gameIsRunning = false; clearTimeout(gameTimeout);
+            document.removeEventListener('keydown', handleGameKeyPress);
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('perfect-hits').textContent = perfectHits;
+            document.getElementById('great-hits').textContent = greatHits;
+            document.getElementById('ok-hits').textContent = okHits;
+
+            if (score >= 1000) { document.getElementById('game-over-title').textContent = '恭喜你！'; document.getElementById('game-over-message').textContent = '你真是個舞蹈大師！'; }
+            else { document.getElementById('game-over-title').textContent = '遊戲結束'; document.getElementById('game-over-message').textContent = '別灰心，再接再厲！'; }
+
+            const randomPattern = patterns[Math.floor(Math.random() * patterns.length)];
+            generateDecoPattern(randomPattern, decoContainer);
+            gameOverScreen.style.display = 'flex';
+            document.querySelectorAll('.arrow').forEach(arrow => arrow.remove());
+            setTimeout(() => document.addEventListener('keydown', handleMenuKeyPress), 100);
+        }
+
+        function gameLoop() {
+            if (!gameIsRunning) return;
+            createArrow();
+            arrowInterval = Math.max(450, 1300 - Math.floor(score / 150) * 50);
+            arrowSpeed = Math.max(2.0, 4.0 - Math.floor(score / 400) * 0.25);
+            gameTimeout = setTimeout(gameLoop, arrowInterval);
+        }
+
+        function createArrow() {
+            const laneIndex = Math.floor(Math.random() * 4);
+            const arrow = document.createElement('img');
+            arrow.src = arrowSvgs[laneIndex]; arrow.className = 'arrow';
+            arrow.style.animationDuration = `${arrowSpeed}s`;
+            lanes[laneIndex].appendChild(arrow);
+            arrow.addEventListener('animationend', () => {
+                if (arrow.parentNode) {
+                    arrow.remove();
+                    if(gameIsRunning) { misses++; missesDisplay.textContent = misses; showHitFeedback('Miss', 'ok'); if (misses >= 5) endGame(); }
+                }
+            });
+        }
+
+        function handleGameKeyPress(e) {
+            if (!gameIsRunning || !keyMap.hasOwnProperty(e.key)) return;
+            const laneIndex = keyMap[e.key];
+            const target = targets[laneIndex];
+            target.classList.add('active');
+            setTimeout(() => target.classList.remove('active'), 150);
+            const arrowsInLane = lanes[laneIndex].querySelectorAll('.arrow');
+            const targetCenter = targets[laneIndex].getBoundingClientRect().top + targets[laneIndex].getBoundingClientRect().height / 2;
+            let bestHit = null;
+            arrowsInLane.forEach(arrow => {
+                const arrowCenter = arrow.getBoundingClientRect().top + arrow.getBoundingClientRect().height / 2;
+                const distance = Math.abs(targetCenter - arrowCenter);
+                if (distance < 60 && (bestHit === null || distance < bestHit.distance)) { bestHit = { element: arrow, distance: distance }; }
+            });
+            if (bestHit) {
+                bestHit.element.remove();
+                if (bestHit.distance < 15) { score += 100; perfectHits++; showHitFeedback('Perfect!', 'perfect'); }
+                else if (bestHit.distance < 35) { score += 50; greatHits++; showHitFeedback('Great!', 'great'); }
+                else { score += 25; okHits++; showHitFeedback('OK', 'ok'); }
+                scoreDisplay.textContent = score;
+                if (score >= 1000) endGame();
+            }
+        }
+        
+        function handleMenuKeyPress(e) { if (e.key === 'Enter') { if (startScreen.style.display !== 'none' || gameOverScreen.style.display !== 'none') startGame(); } }
+        
+        generateDecoPattern(patterns[Math.floor(Math.random() * patterns.length)], document.getElementById('start-deco'));
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', startGame);
+        document.addEventListener('keydown', handleMenuKeyPress);
+    </script>
+</body>
+</html>
